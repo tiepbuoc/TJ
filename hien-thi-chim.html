@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Các loài chim (thời gian thực)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 32px 16px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, #d9f2ff, #e9fbe5); color: #1d3b2f;
+  }
+  header { text-align: center; margin-bottom: 24px; }
+  h1 { margin: 0 0 6px; font-size: 1.8rem; }
+  #status { font-size: .9rem; color: #5b7a6d; }
+  #status::before { content: "●"; margin-right: 6px; color: #e0a800; }
+  #status.live::before { color: #2ecc71; }
+  #status.error::before { color: #e74c3c; }
+  #list {
+    list-style: none; padding: 0; margin: 0 auto; max-width: 760px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px;
+  }
+  .item {
+    background: #fff; border-radius: 16px; padding: 18px 16px; text-align: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,.1); animation: pop .45s ease;
+  }
+  .item .emoji { font-size: 1.8rem; }
+  .item .name { font-size: 1.15rem; font-weight: 600; margin-top: 6px; word-break: break-word; }
+  .item .time { font-size: .8rem; color: #7d978b; margin-top: 4px; }
+  .empty { text-align: center; color: #5b7a6d; margin-top: 40px; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-10px) scale(.92); } to { opacity: 1; transform: none; } }
+  .back { display: block; text-align: center; margin-top: 28px; color: #2878b5; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🕊️ Các loài chim</h1>
+    <div id="status">Đang kết nối...</div>
+  </header>
+  <ul id="list"></ul>
+  <div id="empty" class="empty" hidden>Chưa có loài chim nào. Hãy nhập ở trang nhập liệu!</div>
+  <a class="back" href="nhap-chim.html">← Về trang nhập</a>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB1RHX3HpVMFn_qpucmy2onh0GXZJIMULg",
+    authDomain: "quanchim-6796e.firebaseapp.com",
+    projectId: "quanchim-6796e",
+    storageBucket: "quanchim-6796e.firebasestorage.app",
+    messagingSenderId: "336828249708",
+    appId: "1:336828249708:web:ad0b0cacb5483507b68a49",
+    measurementId: "G-EKE2MLS32Z"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const list = document.getElementById("list");
+  const empty = document.getElementById("empty");
+  const status = document.getElementById("status");
+
+  const q = query(collection(db, "birds"), orderBy("createdAt", "desc"));
+
+  onSnapshot(q, (snap) => {
+    status.className = "live";
+    status.textContent = `Trực tiếp · ${snap.size} loài`;
+    empty.hidden = snap.size > 0;
+
+    snap.docChanges().forEach((change) => {
+      const id = "bird-" + change.doc.id;
+      if (change.type === "removed") {
+        document.getElementById(id)?.remove();
+      }
+    });
+
+    // Vẽ lại theo đúng thứ tự (mới nhất trước), giữ nguyên phần tử cũ để không chạy lại animation
+    const frag = [];
+    snap.docs.forEach((doc) => {
+      const id = "bird-" + doc.id;
+      let li = document.getElementById(id);
+      if (!li) {
+        const d = doc.data();
+        li = document.createElement("li");
+        li.id = id;
+        li.className = "item";
+        const t = d.createdAt?.toDate ? d.createdAt.toDate().toLocaleTimeString("vi-VN") : "";
+        const emoji = document.createElement("div"); emoji.className = "emoji"; emoji.textContent = "🐦";
+        const name = document.createElement("div"); name.className = "name"; name.textContent = d.name;
+        const time = document.createElement("div"); time.className = "time"; time.textContent = t;
+        li.append(emoji, name, time);
+      }
+      frag.push(li);
+    });
+    list.replaceChildren(...frag);
+  }, (err) => {
+    console.error(err);
+    status.className = "error";
+    status.textContent = "Lỗi: " + (err.code || err.message) + " (kiểm tra Firestore Rules)";
+  });
+</script>
+</body>
+</html>
